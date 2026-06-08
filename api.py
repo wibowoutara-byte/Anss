@@ -1,58 +1,91 @@
-import os
 from http.server import BaseHTTPRequestHandler
-from main import main
-import threading
-
-# Flag to track if bot is running
-bot_thread = None
-bot_running = False
-
-def run_bot():
-    """Run the bot in a separate thread"""
-    global bot_running
-    bot_running = True
-    try:
-        main()
-    except Exception as e:
-        print(f"[❌] Bot error: {e}")
-        bot_running = False
+import json
+import os
+import sys
+from config import BOT_TOKEN, ADMIN_CHAT_ID
+from webhook_handler import handle_update
 
 class handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        global bot_thread, bot_running
-        
-        if self.path == '/':
-            # Health check
-            status = "running" if bot_running else "stopped"
+    def do_POST(self):
+        """Handle Telegram webhook POST requests"""
+        try:
+            content_length = int(self.headers.get('Content-Length', 0))
+            body = self.rfile.read(content_length)
+            
+            if not body:
+                self.send_response(200)
+                self.end_headers()
+                return
+            
+            update = json.loads(body.decode('utf-8'))
+            
+            # Process the update
+            handle_update(update)
+            
+            # Send 200 OK to Telegram
             self.send_response(200)
-            self.send_header('Content-type', 'text/plain')
+            self.send_header('Content-type', 'application/json')
             self.end_headers()
-            self.wfile.write(f"Bot status: {status}".encode())
-            return
+            self.wfile.write(json.dumps({"ok": True}).encode())
+            
+        except json.JSONDecodeError:
+            self.send_response(400)
+            self.end_headers()
+        except Exception as e:
+            print(f"[ERROR] Webhook error: {e}", file=sys.stderr)
+            self.send_response(500)
+            self.end_headers()
+    
+    def do_GET(self):
+        """Handle health checks and webhook setup"""
+        if self.path == '/':
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.end_headers()
+            self.wfile.write(json.dumps({
+                "status": "running",
+                "bot_token": "***" if BOT_TOKEN else "not_set"
+            }).encode())
         
-        elif self.path == '/start':
-            # Start the bot
-            if not bot_running and (bot_thread is None or not bot_thread.is_alive()):
-                bot_thread = threading.Thread(target=run_bot, daemon=True)
-                bot_thread.start()
+        elif self.path == '/setup-webhook':
+            # Setup webhook URL
+            try:
+                import requests
+                
+                # Get current deployment URL
+                vercel_url = os.environ.get('VERCEL_URL', 'localhost')
+                webhook_url = f"https://{vercel_url}/webhook"
+                
+                # Set Telegram webhook
+                url = f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook"
+                response = requests.post(url, json={"url": webhook_url})
+                
                 self.send_response(200)
-                self.send_header('Content-type', 'text/plain')
+                self.send_header('Content-type', 'application/json')
                 self.end_headers()
-                self.wfile.write(b"Bot started")
-            else:
-                self.send_response(200)
-                self.send_header('Content-type', 'text/plain')
+                self.wfile.write(json.dumps({
+                    "status": "success",
+                    "webhook_url": webhook_url,
+                    "telegram_response": response.json()
+                }).encode())
+            except Exception as e:
+                self.send_response(500)
+                self.send_header('Content-type', 'application/json')
                 self.end_headers()
-                self.wfile.write(b"Bot is already running")
-            return
+                self.wfile.write(json.dumps({
+                    "status": "error",
+                    "error": str(e)
+                }).encode())
         
         else:
             self.send_response(404)
-            self.send_header('Content-type', 'text/plain')
+            self.send_header('Content-type', 'application/json')
             self.end_headers()
-            self.wfile.write(b"Not found")
-
-# Auto-start bot on module load
-if os.environ.get('DYNO') or os.environ.get('VERCEL'):
-    bot_thread = threading.Thread(target=run_bot, daemon=True)
-    bot_thread.start()
+            self.wfile.write(json.dumps({
+                "error": "not found",
+                "available_endpoints": ["/", "/setup-webhook"]
+            }).encode())
+    
+    def log_message(self, format, *args):
+        """Custom logging"""
+        print(f"[API] {format % args}", file=sys.stderr)

@@ -1,10 +1,10 @@
 import os
 import json
 
-# Heroku vs Local
-IS_HEROKU = os.environ.get('DYNO') is not None
+# Vercel vs Local (check for Vercel or Heroku environment)
+IS_PRODUCTION = os.environ.get('VERCEL') is not None or os.environ.get('DYNO') is not None
 
-if IS_HEROKU:
+if IS_PRODUCTION:
     # Heroku config
     BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
     ADMIN_CHAT_ID = os.environ.get('ADMIN_CHAT_ID', '')
