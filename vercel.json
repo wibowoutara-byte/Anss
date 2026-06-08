@@ -1,6 +1,5 @@
 {
   "buildCommand": "pip install -r requirements.txt",
-  "runtime": "python@3.9",
   "builds": [
     {
       "src": "api.py",
@@ -18,7 +17,5 @@
   ],
   "env": {
     "PYTHONUNBUFFERED": "1"
-  },
-  "memory": 3008,
-  "maxDuration": 900
+  }
 }
