@@ -1,9 +1,30 @@
 """
-Telegram Update Handler
-Processes incoming Telegram webhook updates and distributes to handlers
+Telegram Update Handler for Webhook Mode
+Lightweight handler that works in serverless environment
 """
 import json
-from telebot import types
+import os
+import sys
+from datetime import datetime
+
+def send_telegram_message(chat_id, text, parse_mode='HTML'):
+    """Send message via Telegram API"""
+    try:
+        from config import BOT_TOKEN
+        import requests
+        
+        url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+        payload = {
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": parse_mode
+        }
+        
+        response = requests.post(url, json=payload, timeout=10)
+        return response.json()
+    except Exception as e:
+        print(f"[ERROR] Failed to send message: {e}", file=sys.stderr)
+        return {"ok": False, "error": str(e)}
 
 def handle_update(update_dict):
     """
@@ -13,42 +34,63 @@ def handle_update(update_dict):
         update_dict: The JSON update from Telegram
     """
     try:
-        update = types.Update.de_json(update_dict)
+        # Extract message
+        if 'message' in update_dict:
+            message = update_dict['message']
+            handle_message(message)
         
-        if update.message:
-            handle_message(update.message)
-        elif update.callback_query:
-            handle_callback(update.callback_query)
+        # Extract callback
+        elif 'callback_query' in update_dict:
+            callback = update_dict['callback_query']
+            handle_callback(callback)
+            
     except Exception as e:
-        print(f"[ERROR] Failed to process update: {e}")
+        print(f"[ERROR] Failed to process update: {e}", file=sys.stderr)
 
 def handle_message(message):
     """Process incoming messages"""
     try:
-        text = message.text or ""
-        chat_id = message.chat.id
+        from config import ADMIN_CHAT_ID, GROUP_CHAT_ID
         
-        # Log the message
-        print(f"[MSG] Chat {chat_id}: {text}")
+        text = message.get('text', '')
+        chat_id = message.get('chat', {}).get('id')
+        from_user = message.get('from', {}).get('first_name', 'Unknown')
         
-        # Import bot here to avoid circular imports
-        from main import bot, process_message
+        # Log incoming message
+        timestamp = datetime.now().isoformat()
+        print(f"[MSG {timestamp}] From {from_user} (Chat: {chat_id}): {text}", file=sys.stderr)
         
-        # Send to main bot handler
-        if hasattr(bot, 'process_message'):
-            bot.process_message(message)
-        elif callable(process_message):
-            process_message(message)
+        # Echo message back for testing
+        if text.lower() == '/start':
+            response = send_telegram_message(
+                chat_id,
+                f"Bot aktif! Chat ID: {chat_id}\nAdmin: {ADMIN_CHAT_ID}\nGroup: {GROUP_CHAT_ID}"
+            )
+            print(f"[RESPONSE] {response}", file=sys.stderr)
+        
+        elif text.lower() == '/status':
+            response = send_telegram_message(
+                chat_id,
+                "Bot sedang berjalan di Vercel dengan webhook mode!"
+            )
+        
+        else:
+            # Echo message
+            response = send_telegram_message(chat_id, f"Anda: {text}")
             
     except Exception as e:
-        print(f"[ERROR] Failed to handle message: {e}")
+        print(f"[ERROR] Failed to handle message: {e}", file=sys.stderr)
 
-def handle_callback(callback_query):
+def handle_callback(callback):
     """Process callback queries"""
     try:
-        from main import bot
+        chat_id = callback.get('message', {}).get('chat', {}).get('id')
+        callback_data = callback.get('data', '')
         
-        if hasattr(bot, 'process_callback'):
-            bot.process_callback(callback_query)
+        print(f"[CALLBACK] Data: {callback_data}", file=sys.stderr)
+        
+        if chat_id:
+            send_telegram_message(chat_id, f"Callback diterima: {callback_data}")
+            
     except Exception as e:
-        print(f"[ERROR] Failed to handle callback: {e}")
+        print(f"[ERROR] Failed to handle callback: {e}", file=sys.stderr)
