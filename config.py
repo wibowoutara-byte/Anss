@@ -6,13 +6,13 @@ IS_HEROKU = os.environ.get('DYNO') is not None
 
 if IS_HEROKU:
     # Heroku config
-    BOT_TOKEN = os.environ.get('8679142754:AAGOJnzPBw-bWBR0iWzkfre7V5TdNLe76yE', '')
-    ADMIN_CHAT_ID = os.environ.get('7562559526', '')
-    GROUP_CHAT_ID = os.environ.get('-1004059178902', '')
+    BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
+    ADMIN_CHAT_ID = os.environ.get('ADMIN_CHAT_ID', '')
+    GROUP_CHAT_ID = os.environ.get('GROUP_CHAT_ID', '')
     
     # Orange Carrier Login Credentials (fallback)
-    ORANGE_EMAIL = os.environ.get('wibowoutara@gmail.com', '')
-    ORANGE_PASSWORD = os.environ.get('Anjas122@', '')
+    ORANGE_EMAIL = os.environ.get('ORANGE_EMAIL', '')
+    ORANGE_PASSWORD = os.environ.get('ORANGE_PASSWORD', '')
     
     # URLs
     LOGIN_URL = os.environ.get('LOGIN_URL', 'https://www.orangecarrier.com/login')
@@ -29,13 +29,13 @@ if IS_HEROKU:
     
 else:
     # Local development Configuration
-    BOT_TOKEN = '8679142754:AAGOJnzPBw-bWBR0iWzkfre7V5TdNLe76yE'
-    ADMIN_CHAT_ID = '7562559526'
-    GROUP_CHAT_ID = '-1004059178902'
+    BOT_TOKEN = os.environ.get('BOT_TOKEN', '')
+    ADMIN_CHAT_ID = os.environ.get('ADMIN_CHAT_ID', '')
+    GROUP_CHAT_ID = os.environ.get('GROUP_CHAT_ID', '')
     
     # Orange Carrier Login Credentials
-    ORANGE_EMAIL = 'wibowoutara@gmail.com'
-    ORANGE_PASSWORD = 'Anjas122@'
+    ORANGE_EMAIL = os.environ.get('ORANGE_EMAIL', '')
+    ORANGE_PASSWORD = os.environ.get('ORANGE_PASSWORD', '')
     
     # URLs
     LOGIN_URL = 'https://www.orangecarrier.com/login'
